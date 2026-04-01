@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arabic Learning App - Daily Practice</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap');
+        body { font-family: 'Amiri', serif; background: #f0f4f8; text-align: center; padding: 10px; margin: 0; }
+        
+        /* Modals */
+        #overlay, #videoModal, #finishCard { position: fixed; inset: 0; background: rgba(44, 62, 80, 0.98); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; color: white; padding: 20px; }
+        #videoModal, #finishCard { display: none; background: rgba(0,0,0,0.95); z-index: 200; }
+        
+        .card { background: white; padding: 30px; border-radius: 20px; color: #333; width: 90%; max-width: 450px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .cert-card { border: 8px double #4caf50; padding: 40px 20px; }
+
+        input { padding: 15px; font-size: 18px; border: 2px solid #ddd; border-radius: 10px; margin-bottom: 15px; width: 85%; text-align: center; }
+        .btn { padding: 15px; background: #4caf50; color: white; border: none; cursor: pointer; border-radius: 10px; font-size: 20px; font-weight: bold; width: 100%; margin-top: 10px; }
+        
+        /* Game UI */
+        #gameHeader { display: flex; justify-content: space-between; align-items: center; max-width: 700px; margin: 10px auto; padding: 15px; background: #fff; border-radius: 15px; color: #333; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #buildBox { min-height: 85px; font-size: 55px; border: 3px dashed #4caf50; border-radius: 15px; margin: 20px auto; background: #fff; display: flex; justify-content: center; align-items: center; direction: rtl; color: #333; max-width: 90%; }
+        #letters { display: flex; justify-content: center; flex-wrap: wrap; direction: rtl; }
+        .letterBox { min-width: 60px; height: 60px; margin: 6px; background: #fff; border-radius: 12px; font-size: 35px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 5px #ccc; border: 1px solid #ddd; color: #333; }
+        
+        iframe { width: 100%; max-width: 500px; height: 280px; border-radius: 15px; background: #000; }
+        .wrong { background: #ff5252 !important; color: white; animation: shake 0.3s; }
+        @keyframes shake { 0%, 100% {transform: translateX(0);} 25% {transform: translateX(-5px);} 50% {transform: translateX(5px);} }
+    </style>
+</head>
+<body>
+
+<div id="overlay">
+    <div class="card">
+        <h2 style="color: #4caf50; margin-top: 0;">അറബിക് പഠനം</h2>
+        <p>കുട്ടിയുടെ പേര് എഴുതുക</p>
+        <input type="text" id="playerNameInput" placeholder="പേര് ഇവിടെ...">
+        <button class="btn" onclick="startGame()">പരിശീലനം തുടങ്ങാം</button>
+    </div>
+</div>
+
+<div id="videoModal">
+    <h2 style="margin-bottom: 20px;">എഴുത്ത് ശ്രദ്ധിക്കൂ</h2>
+    <iframe id="lessonVideo" src="" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    <button class="btn" style="width: auto; padding: 10px 40px; margin-top: 20px;" onclick="closeVideo()">അടുത്ത വാക്ക്</button>
+</div>
+
+<div id="finishCard">
+    <div class="card cert-card">
+        <h1 style="color: #4caf50; margin: 0;">പൂർത്തിയായി!</h1>
+        <p style="font-size: 18px; margin: 10px 0;">അഭിനന്ദനങ്ങൾ, <b><span id="finalName"></span></b>!</p>
+        <p>നിങ്ങൾ ഇന്നത്തെ എല്ലാ പാഠങ്ങളും വിജയകരമായി പൂർത്തിയാക്കിയിരിക്കുന്നു.</p>
+        <hr>
+        <p style="font-size: 22px; font-weight: bold; margin: 10px 0;">സ്കോർ: <span id="finalScore"></span></p>
+        <p id="currentDateTime" style="color: #666; font-size: 14px; margin-bottom: 20px;"></p>
+        <p style="background: #e8f5e9; padding: 10px; border-radius: 5px; font-size: 13px; color: #2e7d32;">ഈ സ്ക്രീൻ സ്ക്രീൻഷോട്ട് എടുത്ത് ഉസ്താദിന് അയച്ചു കൊടുക്കുക.</p>
+    </div>
+</div>
+
+<div id="mainGame" style="display: none;">
+    <div id="gameHeader">
+        <div>👤 <span id="pNameText"></span></div>
+        <div>പാഠം: <span id="lessonNum"></span></div>
+        <div id="scoreText">0</div>
+    </div>
+    <div style="margin: 20px;">
+        <button style="font-size: 50px; border-radius: 50%; width: 90px; height: 90px; cursor: pointer; border: 4px solid #4caf50; background: white;" onclick="playTargetWord()">🔊</button>
+    </div>
+    <div id="buildBox"></div>
+    <div id="letters"></div>
+    <div id="result" style="font-size: 24px; font-weight: bold; margin-top: 15px; min-height: 30px;"></div>
+</div>
+
+<script>
+// ==========================================
+// പുതിയ പാഠങ്ങൾ ഇവിടെ ആഡ് ചെയ്യുക
+// ==========================================
+const lessons = [
+  { 
+    name: "പാഠം 1", 
+    words: [
+      { ar: "ضَوْء", vid: "https://www.youtube.com/embed/JCC_7tkqLC4" }, 
+      { ar: "ضَرْبٌ", vid: "" }
+    ] 
+  },
+  { 
+    name: "പാഠം 2", 
+    words: [
+      { ar: "خُضَار", vid: "https://www.youtube.com/embed/g3-C4cZWjEw" }
+    ] 
+  },
+  { 
+    name: "പാഠം 3", 
+    words: [
+      { ar: "طَائِرٌ", vid: "" }
+    ] 
+  }
+];
+
+// അവസാനമായി ആഡ് ചെയ്ത പാഠം ആദ്യം വരാൻ തിരിച്ചിടുന്നു
+lessons.reverse();
+
+let currentLevel = 0, wordIndex = 0, score = 0, playerName = "", buildIndex = 0, canClick = true;
+
+function startGame() {
+    const name = document.getElementById("playerNameInput").value.trim();
+    if(!name) return alert("ദയവായി പേര് നൽകുക");
+    playerName = name;
+    document.getElementById("overlay").style.display = "none";
+    document.getElementById("mainGame").style.display = "block";
+    document.getElementById("pNameText").textContent = playerName;
+    loadWord();
+}
+
+function loadWord() {
+    canClick = true; buildIndex = 0;
+    const curObj = lessons[currentLevel].words[wordIndex];
+    document.getElementById("buildBox").textContent = ""; 
+    document.getElementById("letters").innerHTML = "";
+    document.getElementById("result").textContent = "";
+    document.getElementById("lessonNum").textContent = lessons[currentLevel].name;
+    document.getElementById("scoreText").textContent = "സ്കോർ: " + score;
+    
+    // അക്ഷരങ്ങളെ മുറിക്കുന്നു
+    const lettersArr = curObj.ar.match(/[\u0600-\u06FF][\u064B-\u065F]*/g) || curObj.ar.split('');
+    const pool = [...lettersArr].sort(() => Math.random() - 0.5);
+    
+    pool.forEach(l => {
+        const box = document.createElement("div");
+        box.className = "letterBox";
+        box.textContent = l;
+        box.onclick = () => {
+            if (!canClick) return;
+            if(l === lettersArr[buildIndex]) {
+                document.getElementById("buildBox").textContent += l; 
+                buildIndex++; box.style.visibility = "hidden";
+                if(buildIndex === lettersArr.length) {
+                    canClick = false; score += 10;
+                    document.getElementById("result").textContent = "ശരിയാണ്! ✔";
+                    document.getElementById("result").style.color = "#4caf50";
+                    if(curObj.vid) { setTimeout(showVideo, 800); } 
+                    else { setTimeout(nextStep, 1000); }
+                }
+            } else {
+                box.classList.add("wrong");
+                document.getElementById("result").textContent = "തെറ്റാണ്! ❌";
+                document.getElementById("result").style.color = "#f44336";
+                setTimeout(() => { box.classList.remove("wrong"); document.getElementById("result").textContent = ""; }, 500);
+            }
+        };
+        document.getElementById("letters").appendChild(box);
+    });
+}
+
+function showVideo() {
+    const curObj = lessons[currentLevel].words[wordIndex];
+    document.getElementById("lessonVideo").src = curObj.vid + "?autoplay=1";
+    document.getElementById("videoModal").style.display = "flex";
+}
+
+function closeVideo() {
+    document.getElementById("lessonVideo").src = "";
+    document.getElementById("videoModal").style.display = "none";
+    nextStep();
+}
+
+function nextStep() {
+    wordIndex++;
+    if (wordIndex >= lessons[currentLevel].words.length) {
+        wordIndex = 0; currentLevel++;
+        if (currentLevel >= lessons.length) {
+            finishGame(); return;
+        }
+    }
+    loadWord();
+}
+
+function finishGame() {
+    document.getElementById("mainGame").style.display = "none";
+    document.getElementById("finishCard").style.display = "flex";
+    document.getElementById("finalName").textContent = playerName;
+    document.getElementById("finalScore").textContent = score;
+    
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('ml-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    const timeStr = now.toLocaleTimeString('ml-IN', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById("currentDateTime").textContent = "തിയതി: " + dateStr + " | സമയം: " + timeStr;
+}
+
+function playTargetWord() {
+    window.speechSynthesis.cancel();
+    const msg = new SpeechSynthesisUtterance(lessons[currentLevel].words[wordIndex].ar);
+    msg.lang = 'ar-SA';
+    window.speechSynthesis.speak(msg);
+}
+</script>
+</body>
+</html>
